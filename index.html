@@ -186,6 +186,23 @@ h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.
   ];
   var TOTAL = ROSTER.length;
   var STORAGE_KEY = 'votacion_grupo_mi_voto';
+  var WINNER_KEY = 'mas_votado'; // se añade al final de votes.json cuando votan las 17 personas
+
+  function voterKeys(data) {
+    return Object.keys(data).filter(function (k) { return k !== WINNER_KEY; });
+  }
+
+  function computeWinner(data) {
+    var tally = {};
+    voterKeys(data).forEach(function (v) {
+      var c = data[v];
+      tally[c] = (tally[c] || 0) + 1;
+    });
+    var max = 0;
+    Object.keys(tally).forEach(function (n) { if (tally[n] > max) max = tally[n]; });
+    var top = Object.keys(tally).filter(function (n) { return tally[n] === max; });
+    return { nombre: top.join(' y '), votos: max };
+  }
 
   // ---- utilidades base64 seguras para UTF-8 (nombres con emoji/acentos) ----
   function b64EncodeUnicode(str) {
@@ -278,7 +295,11 @@ h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.
           throw err;
         }
         var next = Object.assign({}, res.data);
+        delete next[WINNER_KEY];
         next[voter] = candidate;
+        if (voterKeys(next).length >= TOTAL) {
+          next[WINNER_KEY] = computeWinner(next);
+        }
         return writeVotesFile(next, res.sha, 'voto: ' + voter + ' -> ' + candidate).then(function () { return next; });
       }).catch(function (e) {
         if ((e.status === 409 || e.status === 422) && attempts < 5) {
@@ -301,7 +322,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.
   } catch (e) { /* localStorage may be unavailable; ignore */ }
 
   function claimedNames() {
-    return new Set(Object.keys(votesData));
+    return new Set(voterKeys(votesData));
   }
 
   function renderIdentityScreen() {
@@ -372,7 +393,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
     document.getElementById('waiting-voter-name').textContent = (saved && saved.voter) || chosenVoter || '';
-    var count = Object.keys(votesData).length;
+    var count = voterKeys(votesData).length;
     document.getElementById('progress-fill').style.width = Math.round((count / TOTAL) * 100) + '%';
     document.getElementById('progress-label').textContent = count + ' de ' + TOTAL + ' han votado';
     var claimed = claimedNames();
@@ -390,7 +411,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.
   function renderResultsScreen() {
     var tally = {};
     ROSTER.forEach(function (n) { tally[n] = 0; });
-    Object.keys(votesData).forEach(function (voter) {
+    voterKeys(votesData).forEach(function (voter) {
       var candidate = votesData[voter];
       if (Object.prototype.hasOwnProperty.call(tally, candidate)) tally[candidate]++;
     });
@@ -451,7 +472,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.
   }
 
   function renderAll() {
-    var count = Object.keys(votesData).length;
+    var count = voterKeys(votesData).length;
     if (count >= TOTAL) {
       renderResultsScreen();
       showScreen('screen-results');
