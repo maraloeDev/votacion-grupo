@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Votación del grupo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#121320;
+  --ink-2:#1a1c2c;
+  --card:#1f2133;
+  --card-2:#262840;
+  --line:rgba(255,255,255,.09);
+  --text:#f3efe6;
+  --text-dim:#9b99ac;
+  --gold:#e3b23c;
+  --gold-soft:rgba(227,178,60,.14);
+  --gold-2:#f3d487;
+  --good:#6fcf97;
+  --danger:#e2685a;
+  --font-display:'Fraunces',Georgia,serif;
+  --font-body:'Sora',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;background:
+    radial-gradient(60% 50% at 50% 0%, rgba(227,178,60,.10), transparent 60%),
+    var(--ink);
+  color:var(--text);font-family:var(--font-body);
+  display:flex;flex-direction:column;align-items:center;
+  min-height:100%;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#app{width:100%;max-width:560px;padding:32px 20px 56px;display:flex;flex-direction:column;align-items:center;}
+
+.top{text-align:center;margin-bottom:28px;}
+.eyebrow{display:inline-block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);
+  border:1px solid rgba(227,178,60,.35);background:var(--gold-soft);
+  padding:5px 12px;border-radius:999px;margin-bottom:16px;}
+h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.5rem,6vw,2.1rem);line-height:1.15;
+  margin:0 0 10px;text-wrap:balance;}
+.sub{color:var(--text-dim);font-size:.95rem;line-height:1.5;margin:0;max-width:40ch;margin-inline:auto;}
+.accent{color:var(--gold);font-style:italic;font-family:var(--font-display);}
+
+.screen{display:none;width:100%;flex-direction:column;align-items:center;gap:18px;
+  animation:rise .4s ease both;}
+.screen.active{display:flex;}
+@keyframes rise{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+.step-title{font-family:var(--font-display);font-weight:600;font-size:1.3rem;margin:0;text-align:center;}
+.step-hint{color:var(--text-dim);font-size:.9rem;text-align:center;margin:-10px 0 0;max-width:36ch;}
+
+.spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--gold);
+  animation:spin 1s linear infinite;margin-top:40px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.card{width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;}
+.card.notice h2{font-family:var(--font-display);font-size:1.25rem;margin:0 0 10px;}
+.card.notice p{color:var(--text-dim);font-size:.92rem;line-height:1.55;margin:0 0 16px;}
+
+.roster{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;}
+.roster.small{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));}
+
+.chip{font-family:var(--font-body);font-weight:500;font-size:.88rem;color:var(--text);
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 10px;
+  cursor:pointer;transition:border-color .15s,background .15s,transform .1s;text-align:center;}
+.chip:hover:not(:disabled){border-color:rgba(227,178,60,.5);background:var(--card-2);}
+.chip:active:not(:disabled){transform:scale(.97);}
+.chip.selected{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-2);font-weight:600;}
+.chip.disabled,.chip:disabled{opacity:.35;cursor:not-allowed;}
+.chip.small{cursor:default;font-size:.82rem;padding:9px 8px;}
+.chip.small.voted{border-color:rgba(111,207,151,.5);color:var(--good);background:rgba(111,207,151,.08);}
+
+.btn{font-family:var(--font-body);font-weight:600;font-size:.95rem;border-radius:12px;padding:13px 22px;
+  border:1px solid transparent;cursor:pointer;transition:opacity .15s,transform .1s;}
+.btn:active{transform:scale(.98);}
+.btn.primary{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#241a04;width:100%;}
+.btn.primary:disabled{opacity:.35;cursor:not-allowed;}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--text);}
+.btn.ghost:hover{border-color:rgba(227,178,60,.5);}
+
+.error{color:var(--danger);font-size:.85rem;text-align:center;margin:0;}
+
+.progress-wrap{width:100%;}
+.progress-bar{width:100%;height:10px;border-radius:999px;background:var(--card);border:1px solid var(--line);overflow:hidden;}
+.progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--gold),var(--gold-2));
+  transition:width .5s ease;border-radius:999px;}
+.progress-label{text-align:center;color:var(--text-dim);font-size:.85rem;margin:8px 0 0;}
+
+.results-list{width:100%;display:flex;flex-direction:column;gap:10px;}
+.result-row{display:grid;grid-template-columns:28px 1fr 2fr auto;align-items:center;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.result-row.winner{border-color:var(--gold);background:linear-gradient(135deg,rgba(227,178,60,.14),var(--card));
+  animation:winnerPop .5s ease both;}
+@keyframes winnerPop{from{transform:scale(.97);opacity:0;}to{transform:scale(1);opacity:1;}}
+.rank{font-family:var(--font-display);color:var(--text-dim);font-size:1rem;text-align:center;}
+.winner .rank{color:var(--gold);font-size:1.2rem;}
+.result-name{font-weight:600;font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.winner .result-name{color:var(--gold-2);}
+.bar-wrap{height:8px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;}
+.bar{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-2));border-radius:999px;transition:width .6s ease;}
+.result-count{font-size:.8rem;color:var(--text-dim);white-space:nowrap;}
+
+.copy-feedback{color:var(--good);font-size:.85rem;margin:0;}
+.foot-note{color:var(--text-dim);font-size:.75rem;text-align:center;margin-top:8px;opacity:.7;}
+</style>
+</head>
+<body>
+<main id="app">
+  <header class="top">
+    <span class="eyebrow">Votación privada</span>
+    <h1>¿Quién es la persona favorita del grupo?</h1>
+    <p class="sub">Un voto por persona. Nadie puede votarse a sí mismo. El resultado se revela cuando las 17 personas hayan votado.</p>
+  </header>
+
+  <section id="screen-loading" class="screen active">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="step-hint">Cargando la urna…</p>
+  </section>
+
+  <section id="screen-error" class="screen">
+    <div class="card notice">
+      <h2>No se pudo cargar la urna</h2>
+      <p id="error-text">Comprueba tu conexión e inténtalo de nuevo.</p>
+      <button class="btn ghost" id="retry-btn" type="button">Reintentar</button>
+    </div>
+  </section>
+
+  <section id="screen-identity" class="screen">
+    <h2 class="step-title">¿Quién eres tú?</h2>
+    <p class="step-hint">Toca tu nombre. Los nombres ya elegidos por otras personas aparecen apagados.</p>
+    <div id="roster-identity" class="roster"></div>
+  </section>
+
+  <section id="screen-voting" class="screen">
+    <h2 class="step-title">Hola, <span id="voter-name" class="accent"></span></h2>
+    <p class="step-hint">¿A quién votas? Tu propio nombre no aparece en la lista.</p>
+    <div id="roster-voting" class="roster"></div>
+    <button class="btn primary" id="confirm-vote-btn" type="button" disabled>Confirmar voto</button>
+    <p id="vote-error" class="error" hidden></p>
+  </section>
+
+  <section id="screen-waiting" class="screen">
+    <div class="card">
+      <h2 class="step-title">Voto registrado ✓</h2>
+      <p class="step-hint">Votaste como <strong id="waiting-voter-name"></strong>. En cuanto vote todo el grupo, se revela el resultado.</p>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+      <p id="progress-label" class="progress-label"></p>
+    </div>
+    <div id="roster-progress" class="roster small"></div>
+  </section>
+
+  <section id="screen-results" class="screen">
+    <h2 class="step-title">Resultado final</h2>
+    <div id="results-list" class="results-list"></div>
+    <button class="btn ghost" id="copy-btn" type="button">Copiar resultados</button>
+    <p id="copy-feedback" class="copy-feedback" hidden>Copiado ✓</p>
+  </section>
+
+  <p class="foot-note">Hecho para el grupo · los votos se guardan en este repositorio de GitHub</p>
+</main>
+
+<script>
+(function(){
+  // ---- Configuración del almacén (API de contenidos de GitHub) ----
+  var GH_OWNER = 'maraloeDev';
+  var GH_REPO = 'votacion-grupo';
+  var GH_BRANCH = 'main';
+  var GH_PATH = 'votes.json';
+  var GH_TOKEN = 'PASTE_TOKEN_HERE'; // token de acceso detallado (fine-grained), solo Contents: Read and write en este repo
+  var API_BASE = 'https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + GH_PATH;
+  var POLL_MS = 15000;
+
+  var ROSTER = [
+    "Eduardo","Ángelaa💜","Adi","Andressed","Daniel Lumpuy","Jhuly",
+    "Juan C. M.U.","Mazinger Z","Miguel Oslé","MoBu","Alba 😏😄",
+    "Andres","Gonzalo 🥸😎🥳","María","Marina Gutiérrez","Mario","Natalia"
+  ];
+  var TOTAL = ROSTER.length;
+  var STORAGE_KEY = 'votacion_grupo_mi_voto';
+
+  // ---- utilidades base64 seguras para UTF-8 (nombres con emoji/acentos) ----
+  function b64EncodeUnicode(str) {
+    return btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, function (match, p1) {
+      return String.fromCharCode('0x' + p1);
+    }));
+  }
+  function b64DecodeUnicode(str) {
+    return decodeURIComponent(atob(str).split('').map(function (c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+  }
+
+  var screens = {};
+  document.querySelectorAll('.screen').forEach(function (el) { screens[el.id] = el; });
+  function showScreen(id) {
+    Object.keys(screens).forEach(function (k) { screens[k].classList.remove('active'); });
+    if (screens[id]) screens[id].classList.add('active');
+  }
+
+  function showError(text) {
+    document.getElementById('error-text').textContent = text;
+    showScreen('screen-error');
+  }
+  document.getElementById('retry-btn').addEventListener('click', function () { load(true); });
+
+  function fetchWithTimeout(url, options, ms) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, ms || 10000);
+    return fetch(url, Object.assign({}, options, { signal: controller.signal })).finally(function () {
+      clearTimeout(timer);
+    });
+  }
+
+  function authHeaders(extra) {
+    var h = { 'Authorization': 'Bearer ' + GH_TOKEN, 'Accept': 'application/vnd.github+json' };
+    if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+    return h;
+  }
+
+  function fetchVotesFile() {
+    return fetchWithTimeout(API_BASE + '?ref=' + GH_BRANCH + '&t=' + Date.now(), { headers: authHeaders() })
+      .then(function (res) {
+        if (!res.ok) {
+          var err = new Error('No se pudo leer la urna (código ' + res.status + ').');
+          err.status = res.status;
+          throw err;
+        }
+        return res.json();
+      })
+      .then(function (json) {
+        var text = '';
+        try { text = b64DecodeUnicode(json.content.replace(/\n/g, '')); } catch (e) { text = '{}'; }
+        var data = {};
+        try { data = JSON.parse(text || '{}'); } catch (e) { data = {}; }
+        return { data: data, sha: json.sha };
+      });
+  }
+
+  function writeVotesFile(data, sha, message) {
+    return fetchWithTimeout(API_BASE, {
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        message: message,
+        content: b64EncodeUnicode(JSON.stringify(data, null, 2)),
+        sha: sha,
+        branch: GH_BRANCH
+      })
+    }, 10000).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          var err = new Error((body && body.message) || ('Error al guardar (código ' + res.status + ').'));
+          err.status = res.status;
+          throw err;
+        });
+      }
+      return res.json();
+    });
+  }
+
+  function castVote(voter, candidate) {
+    var attempts = 0;
+    function attempt() {
+      attempts++;
+      return fetchVotesFile().then(function (res) {
+        if (Object.prototype.hasOwnProperty.call(res.data, voter)) {
+          var err = new Error('Ese nombre ya ha votado.');
+          err.code = 'name-taken';
+          throw err;
+        }
+        var next = Object.assign({}, res.data);
+        next[voter] = candidate;
+        return writeVotesFile(next, res.sha, 'voto: ' + voter + ' -> ' + candidate).then(function () { return next; });
+      }).catch(function (e) {
+        if ((e.status === 409 || e.status === 422) && attempts < 5) {
+          return attempt();
+        }
+        throw e;
+      });
+    }
+    return attempt();
+  }
+
+  var votesData = {};
+  var chosenVoter = null;
+  var candidatePick = null;
+  var pollTimer = null;
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && saved.voter) chosenVoter = saved.voter;
+  } catch (e) { /* localStorage may be unavailable; ignore */ }
+
+  function claimedNames() {
+    return new Set(Object.keys(votesData));
+  }
+
+  function renderIdentityScreen() {
+    var claimed = claimedNames();
+    var container = document.getElementById('roster-identity');
+    container.innerHTML = '';
+    ROSTER.forEach(function (name) {
+      var taken = claimed.has(name);
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip' + (taken ? ' disabled' : '');
+      chip.textContent = name;
+      chip.disabled = taken;
+      if (!taken) {
+        chip.addEventListener('click', function () {
+          chosenVoter = name;
+          candidatePick = null;
+          renderAll();
+        });
+      }
+      container.appendChild(chip);
+    });
+  }
+
+  function renderVotingScreen() {
+    document.getElementById('voter-name').textContent = chosenVoter;
+    var container = document.getElementById('roster-voting');
+    container.innerHTML = '';
+    var errorEl = document.getElementById('vote-error');
+    errorEl.hidden = true;
+    ROSTER.filter(function (n) { return n !== chosenVoter; }).forEach(function (name) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip' + (candidatePick === name ? ' selected' : '');
+      chip.textContent = name;
+      chip.addEventListener('click', function () { candidatePick = name; renderVotingScreen(); });
+      container.appendChild(chip);
+    });
+    document.getElementById('confirm-vote-btn').disabled = !candidatePick;
+  }
+
+  document.getElementById('confirm-vote-btn').addEventListener('click', function () {
+    if (!candidatePick || !chosenVoter) return;
+    var btn = document.getElementById('confirm-vote-btn');
+    var errorEl = document.getElementById('vote-error');
+    btn.disabled = true;
+    errorEl.hidden = true;
+    castVote(chosenVoter, candidatePick).then(function (next) {
+      votesData = next;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ voter: chosenVoter, candidate: candidatePick }));
+      } catch (e) { /* ignore */ }
+      renderAll();
+    }).catch(function (e) {
+      if (e.code === 'name-taken') {
+        errorEl.textContent = 'Ese nombre ya ha votado mientras elegías. Vuelve a seleccionar quién eres tú.';
+        chosenVoter = null;
+      } else {
+        errorEl.textContent = 'No se pudo registrar tu voto (' + e.message + '). Inténtalo de nuevo.';
+      }
+      errorEl.hidden = false;
+      btn.disabled = false;
+      renderAll();
+    });
+  });
+
+  function renderWaitingScreen() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
+    document.getElementById('waiting-voter-name').textContent = (saved && saved.voter) || chosenVoter || '';
+    var count = Object.keys(votesData).length;
+    document.getElementById('progress-fill').style.width = Math.round((count / TOTAL) * 100) + '%';
+    document.getElementById('progress-label').textContent = count + ' de ' + TOTAL + ' han votado';
+    var claimed = claimedNames();
+    var container = document.getElementById('roster-progress');
+    container.innerHTML = '';
+    ROSTER.forEach(function (name) {
+      var voted = claimed.has(name);
+      var chip = document.createElement('div');
+      chip.className = 'chip small' + (voted ? ' voted' : '');
+      chip.textContent = (voted ? '✓ ' : '') + name;
+      container.appendChild(chip);
+    });
+  }
+
+  function renderResultsScreen() {
+    var tally = {};
+    ROSTER.forEach(function (n) { tally[n] = 0; });
+    Object.keys(votesData).forEach(function (voter) {
+      var candidate = votesData[voter];
+      if (Object.prototype.hasOwnProperty.call(tally, candidate)) tally[candidate]++;
+    });
+    var ranked = Object.keys(tally).map(function (name) { return [name, tally[name]]; })
+      .sort(function (a, b) { return b[1] - a[1]; });
+    var max = ranked.length ? ranked[0][1] : 0;
+    var list = document.getElementById('results-list');
+    list.innerHTML = '';
+    ranked.forEach(function (entry, i) {
+      var name = entry[0], votes = entry[1];
+      var isWinner = votes === max && max > 0;
+      var row = document.createElement('div');
+      row.className = 'result-row' + (isWinner ? ' winner' : '');
+      var pct = TOTAL > 0 ? Math.round((votes / TOTAL) * 100) : 0;
+      var rank = document.createElement('span');
+      rank.className = 'rank';
+      rank.textContent = isWinner ? '★' : String(i + 1);
+      var nameEl = document.createElement('span');
+      nameEl.className = 'result-name';
+      nameEl.textContent = name;
+      var barWrap = document.createElement('div');
+      barWrap.className = 'bar-wrap';
+      var bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.style.width = pct + '%';
+      barWrap.appendChild(bar);
+      var countEl = document.createElement('span');
+      countEl.className = 'result-count';
+      countEl.textContent = votes + (votes === 1 ? ' voto' : ' votos');
+      row.appendChild(rank);
+      row.appendChild(nameEl);
+      row.appendChild(barWrap);
+      row.appendChild(countEl);
+      list.appendChild(row);
+    });
+
+    document.getElementById('copy-btn').onclick = function () {
+      var lines = ['Resultado de la votación del grupo:'];
+      ranked.forEach(function (entry, i) {
+        lines.push((i + 1) + '. ' + entry[0] + ' — ' + entry[1] + (entry[1] === 1 ? ' voto' : ' votos'));
+      });
+      var text = lines.join('\n');
+      var feedback = document.getElementById('copy-feedback');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          feedback.hidden = false;
+          setTimeout(function () { feedback.hidden = true; }, 2000);
+        }).catch(function () { /* clipboard refused; ignore */ });
+      }
+    };
+  }
+
+  function haveIVoted() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
+    if (saved && saved.voter && Object.prototype.hasOwnProperty.call(votesData, saved.voter)) return true;
+    return false;
+  }
+
+  function renderAll() {
+    var count = Object.keys(votesData).length;
+    if (count >= TOTAL) {
+      renderResultsScreen();
+      showScreen('screen-results');
+      stopPolling();
+      return;
+    }
+    if (haveIVoted()) {
+      renderWaitingScreen();
+      showScreen('screen-waiting');
+    } else if (!chosenVoter) {
+      renderIdentityScreen();
+      showScreen('screen-identity');
+    } else {
+      renderVotingScreen();
+      showScreen('screen-voting');
+    }
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function poll() {
+    if (document.hidden) return;
+    fetchVotesFile().then(function (res) {
+      votesData = res.data;
+      renderAll();
+    }).catch(function () { /* silent: keep showing last known state until next successful poll */ });
+  }
+
+  function load(isRetry) {
+    if (isRetry) showScreen('screen-loading');
+    fetchVotesFile().then(function (res) {
+      votesData = res.data;
+      renderAll();
+      stopPolling();
+      pollTimer = setInterval(poll, POLL_MS);
+    }).catch(function (e) {
+      var msg = 'Comprueba tu conexión e inténtalo de nuevo.';
+      if (e.status === 401 || e.status === 403) {
+        msg = 'La urna no tiene permiso para leer los votos ahora mismo (código ' + e.status + '). Avisa a Eduardo.';
+      } else if (e.status === 404) {
+        msg = 'No se encuentra el archivo de votos todavía. Avisa a Eduardo.';
+      }
+      showError(msg);
+    });
+  }
+
+  load(false);
+})();
+</script>
+</body>
+</html>
