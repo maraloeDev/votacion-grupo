@@ -15,5 +15,10 @@
   "Ángelaa💜": "Andressed",
   "Gonzalo 🥸😎🥳": "Andres",
   "Andres": "Gonzalo 🥸😎🥳",
-  "MoBu": "Diego"
+  "MoBu": "Diego",
+  "Diego": "MoBu",
+  "mas_votado": {
+    "nombre": "Adi",
+    "votos": 3
+  }
 }
