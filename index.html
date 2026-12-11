@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Pinball Arcade</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #1b1f3b, #090a14);
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+    }
+    .hud {
+      width: 420px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      border-radius: 12px 12px 0 0;
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.15);
+    }
+    .stat span {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #8be9fd;
+    }
+    .stat strong {
+      font-size: 22px;
+      color: #ff79c6;
+      text-shadow: 0 0 10px rgba(255, 121, 198, 0.6);
+    }
+    canvas {
+      background: #0d1021;
+      border-left: 2px solid #00f0ff;
+      border-right: 2px solid #00f0ff;
+      border-bottom: 2px solid #00f0ff;
+      border-radius: 0 0 14px 14px;
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.7), 0 0 25px rgba(0, 240, 255, 0.2);
+      display: block;
+    }
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 13px;
+      color: #bd93f9;
+    }
+    button {
+      background: linear-gradient(135deg, #ff79c6, #bd93f9);
+      border: none;
+      color: #090a14;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    button:active { transform: scale(0.96); }
+    .touch-bar {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+      width: 420px;
+    }
+    .touch-bar button {
+      flex: 1;
+      padding: 14px;
+      font-size: 15px;
+      background: rgba(0, 240, 255, 0.15);
+      color: #00f0ff;
+      border: 1px solid #00f0ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="stat"><span>Puntos</span><strong id="score">0</strong></div>
+    <div class="stat"><span>RÃ©cord</span><strong id="best">0</strong></div>
+    <div class="stat"><span>Bolas</span><strong id="balls">3</strong></div>
+  </div>
+  <canvas id="game" width="420" height="640"></canvas>
+  <div class="controls">
+    <span>Teclas: <b>A / â†</b> Izq Â· <b>D / â†’</b> Der Â· <b>Espacio / â†“</b> Lanzar</span>
+    <button id="restartBtn">Reiniciar</button>
+  </div>
+  <div class="touch-bar">
+    <button id="btnLeft">â—€ FLIPPER IZQ</button>
+    <button id="btnLaunch">LANZAR</button>
+    <button id="btnRight">FLIPPER DER â–¶</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const ballsEl = document.getElementById('balls');
+
+    let score = 0;
+    let best = Number(localStorage.getItem('pinball_best') || 0);
+    let balls = 3;
+    let gameOver = false;
+    bestEl.textContent = best;
+
+    const gravity = 0.22;
+    const friction = 0.996;
+    const laneX = 378;
+
+    const ball = {
+      x: 398,
+      y: 560,
+      vx: 0,
+      vy: 0,
+      r: 9,
+      inLane: true
+    };
+
+    const bumpers = [
+      { x: 195, y: 150, r: 24, points: 100, color: '#ff5555', glow: 0 },
+      { x: 120, y: 220, r: 22, points: 100, color: '#50fa7b', glow: 0 },
+      { x: 270, y: 220, r: 22, points: 100, color: '#f1fa8c', glow: 0 },
+      { x: 195, y: 285, r: 20, points: 150, color: '#bd93f9', glow: 0 }
+    ];
+
+    const pegs = [
+      { x: 85, y: 120, r: 8 },
+      { x: 305, y: 120, r: 8 },
+      { x: 75, y: 340, r: 9 },
+      { x: 315, y: 340, r: 9 }
+    ];
+
+    const leftFlipper = {
+      x: 125, y: 565, len: 76, r: 8,
+      restAngle: 0.42, activeAngle: -0.48,
+      angle: 0.42, prevAngle: 0.42, pressed: false
+    };
+
+    const rightFlipper = {
+      x: 265, y: 565, len: 76, r: 8,
+      restAngle: Math.PI - 0.42, activeAngle: Math.PI + 0.48,
+      angle: Math.PI - 0.42, prevAngle: Math.PI - 0.42, pressed: false
+    };
+
+    let plungerCharge = 0;
+    let charging = false;
+
+    function resetBall() {
+      ball.x = 398;
+      ball.y = 560;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.inLane = true;
+      plungerCharge = 0;
+    }
+
+    function restartGame() {
+      score = 0;
+      balls = 3;
+      gameOver = false;
+      scoreEl.textContent = score;
+      ballsEl.textContent = balls;
+      resetBall();
+    }
+
+    function addScore(pts) {
+      score += pts;
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem('pinball_best', best);
+      }
+    }
+
+    function launchBall() {
+      if (gameOver) return;
+      if (ball.inLane && ball.y > 500) {
+        const power = Math.max(11, plungerCharge || 14.5);
+        ball.vy = -power;
+        ball.vx = -0.35;
+        plungerCharge = 0;
+        charging = false;
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftFlipper.pressed = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') rightFlipper.pressed = true;
+      if (e.code === 'Space' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        if (ball.inLane && ball.y > 500) charging = true;
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftFlipper.pressed = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') rightFlipper.pressed = false;
+      if (e.code === 'Space' || e.code === 'ArrowDown') {
+        if (charging) launchBall();
+      }
+    });
+
+    const bindHold = (id, onDown, onUp) => {
+      const el = document.getElementById(id);
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); onDown(); });
+      el.addEventListener('pointerup', (e) => { e.preventDefault(); onUp(); });
+      el.addEventListener('pointerleave', onUp);
+    };
+
+    bindHold('btnLeft', () => leftFlipper.pressed = true, () => leftFlipper.pressed = false);
+    bindHold('btnRight', () => rightFlipper.pressed = true, () => rightFlipper.pressed = false);
+    bindHold('btnLaunch', () => { if (ball.inLane) charging = true; }, launchBall);
+    document.getElementById('restartBtn').addEventListener('click', restartGame);
+
+    function collideSegment(x1, y1, x2, y2, bounce = 0.78, extraVelY = 0) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      let t = ((ball.x - x1) * dx + (ball.y - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      const cx = x1 + t * dx;
+      const cy = y1 + t * dy;
+      const distX = ball.x - cx;
+      const distY = ball.y - cy;
+      const dist = Math.hypot(distX, distY);
+
+      if (dist < ball.r + 5 && dist > 0) {
+        const nx = distX / dist;
+        const ny = distY / dist;
+        ball.x = cx + nx * (ball.r + 5);
+        ball.y = cy + ny * (ball.r + 5);
+        const dot = ball.vx * nx + ball.vy * ny;
+        if (dot < 0) {
+          ball.vx -= (1 + bounce) * dot * nx;
+          ball.vy -= (1 + bounce) * dot * ny;
+        }
+        ball.vy += extraVelY;
+        return true;
+      }
+      return false;
+    }
+
+    function updateFlipper(f) {
+      f.prevAngle = f.angle;
+      const target = f.pressed ? f.activeAngle : f.restAngle;
+      f.angle += (target - f.angle) * 0.35;
+      const x2 = f.x + Math.cos(f.angle) * f.len;
+      const y2 = f.y + Math.sin(f.angle) * f.len;
+      const angularVel = Math.abs(f.angle - f.prevAngle);
+      const boost = f.pressed && angularVel > 0.02 ? -10.5 : 0;
+      collideSegment(f.x, f.y, x2, y2, 0.7, boost);
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      if (charging && ball.inLane) {
+        plungerCharge = Math.min(18, plungerCharge + 0.35);
+      }
+
+      updateFlipper(leftFlipper);
+      updateFlipper(rightFlipper);
+
+      ball.vy += gravity;
+      ball.vx *= friction;
+      ball.vy *= friction;
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      // Bordes exteriores
+      if (ball.x - ball.r < 16) { ball.x = 16 + ball.r; ball.vx *= -0.8; }
+      if (ball.x + ball.r > canvas.width - 10) { ball.x = canvas.width - 10 - ball.r; ball.vx *= -0.8; }
+
+      // Arco superior
+      if (ball.y - ball.r < 24) {
+        ball.y = 24 + ball.r;
+        ball.vy *= -0.8;
+        if (ball.inLane) {
+          ball.inLane = false;
+          ball.vx = -3.8;
+        }
+      }
+
+      // Curva de salida del carril derecho
+      if (ball.inLane && ball.y < 110 && ball.vy < 0) {
+        ball.vx -= 0.45;
+      }
+
+      // Separador del carril de lanzamiento
+      if (ball.y > 115) {
+        if (!ball.inLane && ball.x + ball.r > laneX) {
+          ball.x = laneX - ball.r;
+          ball.vx *= -0.8;
+        }
+        if (ball.inLane && ball.x - ball.r < laneX + 4) {
+          ball.x = laneX + 4 + ball.r;
+          ball.vx *= -0.8;
+        }
+      }
+
+      // Rampas laterales hacia los flippers
+      collideSegment(16, 460, 125, 565, 0.8);
+      collideSegment(laneX, 460, 265, 565, 0.8);
+
+      // Slingshots triangulares
+      if (collideSegment(58, 430, 110, 505, 1.35)) addScore(25);
+      if (collideSegment(332, 430, 280, 505, 1.35)) addScore(25);
+
+      // Bumpers circulares
+      for (const b of bumpers) {
+        if (b.glow > 0) b.glow--;
+        const dx = ball.x - b.x;
+        const dy = ball.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < ball.r + b.r && dist > 0) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          ball.x = b.x + nx * (ball.r + b.r);
+          ball.y = b.y + ny * (ball.r + b.r);
+          ball.vx = nx * 7.2;
+          ball.vy = ny * 7.2;
+          b.glow = 10;
+          addScore(b.points);
+        }
+      }
+
+      // Pines secundarios
+      for (const p of pegs) {
+        const dx = ball.x - p.x;
+        const dy = ball.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < ball.r + p.r && dist > 0) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          ball.x = p.x + nx * (ball.r + p.r);
+          ball.y = p.y + ny * (ball.r + p.r);
+          ball.vx = nx * 5.2;
+          ball.vy = ny * 5.2;
+          addScore(20);
+        }
+      }
+
+      // Suelo del carril
+      if (ball.inLane && ball.y + ball.r > 580) {
+        ball.y = 580 - ball.r;
+        ball.vy = 0;
+      }
+
+      // PÃ©rdida de bola
+      if (!ball.inLane && ball.y - ball.r > canvas.height) {
+        balls--;
+        ballsEl.textContent = balls;
+        if (balls <= 0) {
+          gameOver = true;
+        } else {
+          resetBall();
+        }
+      }
+    }
+
+    function drawFlipper(f) {
+      const x2 = f.x + Math.cos(f.angle) * f.len;
+      const y2 = f.y + Math.sin(f.angle) * f.len;
+      ctx.save();
+      ctx.strokeStyle = '#00f0ff';
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Paredes y guÃ­as
+      ctx.strokeStyle = '#384275';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      // Carril
+      ctx.moveTo(laneX + 2, 115);
+      ctx.lineTo(laneX + 2, 595);
+      // GuÃ­as inferiores
+      ctx.moveTo(16, 460);
+      ctx.lineTo(125, 565);
+      ctx.moveTo(laneX, 460);
+      ctx.lineTo(265, 565);
+      ctx.stroke();
+
+      // Slingshots
+      ctx.strokeStyle = '#ff79c6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(58, 430); ctx.lineTo(110, 505);
+      ctx.moveTo(332, 430); ctx.lineTo(280, 505);
+      ctx.stroke();
+
+      // Bumpers
+      for (const b of bumpers) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + (b.glow > 0 ? 4 : 0), 0, Math.PI * 2);
+        ctx.fillStyle = b.glow > 0 ? '#ffffff' : b.color;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = b.glow > 0 ? 25 : 14;
+        ctx.fill();
+        ctx.fillStyle = '#0d1021';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(b.points, b.x, b.y);
+        ctx.restore();
+      }
+
+      // Pines
+      for (const p of pegs) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#8be9fd';
+        ctx.fill();
+      }
+
+      // Resorte lanzador
+      const springTop = 580 + plungerCharge * 1.8;
+      ctx.fillStyle = '#ff79c6';
+      ctx.fillRect(387, springTop, 20, 625 - springTop);
+
+      // Flippers
+      drawFlipper(leftFlipper);
+      drawFlipper(rightFlipper);
+
+      // Bola
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 15;
+      ctx.fill();
+      ctx.restore();
+
+      if (gameOver) {
+        ctx.fillStyle = 'rgba(9, 10, 20, 0.82)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ff5555';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('FIN DE LA PARTIDA', canvas.width / 2, 290);
+        ctx.fillStyle = '#f8f8f2';
+        ctx.font = '18px sans-serif';
+        ctx.fillText('PuntuaciÃ³n final: ' + score, canvas.width / 2, 330);
+        ctx.fillStyle = '#8be9fd';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('Pulsa "Reiniciar" para volver a jugar', canvas.width / 2, 365);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
